@@ -1,7 +1,6 @@
 from datetime import date, datetime
 from pydantic import BaseModel
 from app.schema.fetus_schema import FetusVO
-from app.schema.pregnancy_end_request_schema import PregnancyEndRequestVO
 
 
 class PregnancyHomeCounts(BaseModel):
@@ -28,8 +27,8 @@ class PregnancyHomeResponse(BaseModel):
     gestational_days: int
     due_date: date
     ended_on: date | None = None  # 종료된 임신의 종료일
+    end_outcome: str | None = None  # 종료된 임신의 종료 종류 (PREMATUREBIRTH, ABORTION, FULLTERM)
     last_schedule_date: date | None = None  # 종료된 임신에서 마지막 일정이 있던 날짜 (캘린더 첫 화면용)
     fetuses: list[FetusVO]
-    end_requests: list[PregnancyEndRequestVO] = []  # 검토중인 임신 종료 신청
     counts: PregnancyHomeCounts
     upcoming_schedules: list[PregnancyHomeSchedule]

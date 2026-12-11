@@ -29,6 +29,7 @@ class Pregnancy(Base):
     pregnancy_due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 출산 예정일
     pregnancy_status: Mapped[str] = mapped_column(String(40), nullable=False, default="PREBIRTH")  # 임신 상태 (BIRTH, PREBIRTH)
     pregnancy_ended_on: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 종료일
+    pregnancy_end_outcome: Mapped[str | None] = mapped_column(String(40))  # 종료 종류 (PREMATUREBIRTH 조산, ABORTION 유산, FULLTERM 만삭) - 산모가 종료할 때 입력, 임신 중에는 NULL
 
     # 관계
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)  # 외래키 (FK)

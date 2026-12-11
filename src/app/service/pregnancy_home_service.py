@@ -2,7 +2,6 @@ from datetime import datetime, time, timedelta, timezone
 from fastapi import Depends, HTTPException
 from app.repository.pregnancy_home_repository import PregnancyHomeRepository, get_pregnancy_home_repository
 from app.schema.fetus_schema import FetusVO
-from app.schema.pregnancy_end_request_schema import PregnancyEndRequestVO
 from app.schema.pregnancy_home_schema import PregnancyHomeResponse
 from app.util.gestation_util import effective_reference
 
@@ -38,8 +37,6 @@ class PregnancyHomeService:
         elapsed_days = max(0, (as_of - reference).days)
         start, end = month_bounds(now)
         fetuses = await self.repo.find_fetuses(pregnancy_id)
-        # 임신 종료 신청 내역은 산모 본인에게만 보여줍니다.
-        end_requests = await self.repo.find_considering_end_requests(pregnancy_id) if pregnancy.user_id == user_id else []
         counts = await self.repo.counts(pregnancy_id, start, end)
         upcoming = await self.repo.upcoming(pregnancy_id, now) if pregnancy.pregnancy_status == "PREBIRTH" else []
         ended = pregnancy.pregnancy_status != "PREBIRTH"
@@ -49,9 +46,9 @@ class PregnancyHomeService:
             as_of_date=as_of, gestational_weeks=elapsed_days // 7, gestational_days=elapsed_days % 7,
             due_date=korean_date(pregnancy.pregnancy_due_date) if pregnancy.pregnancy_due_date else reference + timedelta(days=280),
             ended_on=korean_date(pregnancy.pregnancy_ended_on) if ended and pregnancy.pregnancy_ended_on else None,
+            end_outcome=pregnancy.pregnancy_end_outcome if ended else None,
             last_schedule_date=korean_date(last_schedule) if last_schedule else None,
             fetuses=[FetusVO.model_validate(f, from_attributes=True) for f in fetuses],
-            end_requests=[PregnancyEndRequestVO.model_validate(r, from_attributes=True) for r in end_requests],
             counts=counts,
             upcoming_schedules=[dict(row, gestational_weeks=max(0, (korean_date(row["scheduled_at"]) - reference).days // 7)) for row in upcoming],
         )

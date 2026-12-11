@@ -31,7 +31,7 @@ def pregnancy_summary(pregnancy, names):
         "id": pregnancy.id, "names": names, "active": active,
         "status": pregnancy.pregnancy_status, "days": days,
         "due_date": pregnancy.pregnancy_due_date, "created_at": pregnancy.pregnancy_created_at,
-        "ended_on": pregnancy.pregnancy_ended_on,
+        "ended_on": pregnancy.pregnancy_ended_on, "end_outcome": pregnancy.pregnancy_end_outcome,
         "reference_date": pregnancy.pregnancy_gestational_reference,
     }
 

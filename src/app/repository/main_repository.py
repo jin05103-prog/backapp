@@ -7,7 +7,6 @@ from sqlalchemy.orm import aliased
 
 from app.infrastructure.postgresql import get_postgresql_db
 from app.model.fetus_model import Fetus
-from app.model.pregnancy_end_request_model import PregnancyEndRequest
 from app.model.pregnancy_model import Pregnancy
 from app.model.relationship_model import Relationship
 from app.repository.pregnancy_access import readable_by
@@ -52,15 +51,6 @@ class MainRepository:
             .order_by(Pregnancy.id.desc())
             .limit(1)
         )
-
-    # 확정(ACCEPT)된 태아별 종료 종류 (FULLTERM, PREMATUREBIRTH, ABORTION)
-    async def find_end_outcomes(self, pregnancy_id: int) -> set[str]:
-        rows = await self.db.scalars(
-            select(PregnancyEndRequest.preg_end_request_outcome)
-            .join(Fetus, PregnancyEndRequest.fetus_id == Fetus.id)
-            .where(Fetus.pregnancy_id == pregnancy_id, PregnancyEndRequest.preg_end_request_status == "ACCEPT")
-        )
-        return {outcome for outcome in rows if outcome}
 
     # 보호자 연결을 신청했거나 연결된 적이 있어 아직 해제되지 않았는지 확인합니다. (승인 대기 포함)
     async def has_guardian_link(self, user_id: int) -> bool:

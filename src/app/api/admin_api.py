@@ -26,7 +26,6 @@ from app.model.comment_model import Comment
 from app.model.post_model import Post, KST
 from app.model.post_report_model import PostReport
 from app.model.user_notification_model import UserNotification
-from app.model.pregnancy_end_request_model import PregnancyEndRequest
 from app.model.pregnancy_model import Pregnancy
 from app.model.product_model import Product
 from app.model.relationship_model import Relationship
@@ -336,7 +335,6 @@ async def dashboard(username: str = Depends(require_perm("read")), db: AsyncSess
     pending, resubmitted, approved, oldest = doc.pending, doc.resubmitted, doc.approved, doc.oldest
     wait_days = (now - oldest).days if oldest else 0
     access_pending = await db.scalar(select(func.count()).select_from(ClinicalRecordAccess).where(ClinicalRecordAccess.status == "PENDING"))
-    end_requests = await db.scalar(select(func.count()).select_from(PregnancyEndRequest).where(PregnancyEndRequest.preg_end_request_status == "CONSIDERING"))
     member = (await db.execute(select(
         func.count().label("total"),
         func.count().filter(User.user_created_at >= now - timedelta(days=7)).label("week"),
@@ -377,8 +375,6 @@ async def dashboard(username: str = Depends(require_perm("read")), db: AsyncSess
              "note": "산모 동의 대기 · 운영자는 승인하지 않음"},
             {"key": "post-report", "label": "신고된 게시글", "count": reported, "href": "/reports", "tone": "danger",
              "note": f"작성자 {report_writers}명" if reported else "미처리 신고 없음"},
-            {"key": "pregnancy-end", "label": "임신 종료 신청", "count": end_requests, "href": "/members", "tone": "plain",
-             "note": "CONSIDERING · 담당 의료진 확인 필요"},
         ],
         "stats": [
             {"label": "가입 산모", "value": f"{users:,}", "note": f"이번 주 +{users_week:,}"},

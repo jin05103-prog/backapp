@@ -1,8 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from datetime import datetime
-from app.enum.pregnancy_enum import PregnancyStatus
+from datetime import date, datetime
+from app.enum.pregnancy_enum import PregnancyEndOutcome, PregnancyStatus
 from app.schema.fetus_schema import FetusCreateDTO, FetusUpdateDTO, FetusVO
-from app.schema.pregnancy_end_request_schema import PregnancyEndRequestVO
 
 # VO (ERD 테이블: pregnancies / 임신 정보)
 class PregnancyVO(BaseModel):
@@ -17,6 +16,7 @@ class PregnancyVO(BaseModel):
     pregnancy_due_date: datetime | None = None
     pregnancy_status: PregnancyStatus
     pregnancy_ended_on: datetime | None = None
+    pregnancy_end_outcome: PregnancyEndOutcome | None = None  # 종료된 임신의 종료 종류 (조산, 유산, 만삭)
     pregnancy_premature_birth: int = 0
     pregnancy_miscarriage: int = 0
 
@@ -55,7 +55,7 @@ class PregnancyUpdateDTO(BaseModel):
     pregnancy_gestational_days: int | None = Field(default=None, ge=0, le=6)  # 화면에서 입력한 임신 일수
     pregnancy_gestational_reference: datetime
     pregnancy_due_date: datetime | None = None
-    # pregnancy_status는 산모가 입력하지 않습니다. 임신 종료 신청이 의사에게 수락될 때 변경됩니다.
+    # pregnancy_status는 이 수정에서 바뀌지 않습니다. 임신 종료는 별도 API(POST /pregnancies/{id}/end)로 처리합니다.
     pregnancy_premature_birth: int = Field(default=0, ge=0)
     pregnancy_miscarriage: int = Field(default=0, ge=0)
 
@@ -72,5 +72,14 @@ class PregnancyCreateResponseDTO(BaseModel):
     pregnancy: PregnancyVO
     fetuses: list[FetusVO]
 
+class PregnancyEndDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: PregnancyEndOutcome  # 종료 종류 (조산, 유산, 만삭) - 산모가 직접 선택
+    ended_on: date  # 종료일 (출산일 또는 유산일)
+
 class PregnancyUpdateResponseDTO(PregnancyCreateResponseDTO):
-    end_requests: list[PregnancyEndRequestVO]  # 이번 수정으로 생성된 임신 종료 신청
+    pass
+
+class PregnancyEndResponseDTO(PregnancyCreateResponseDTO):
+    pass

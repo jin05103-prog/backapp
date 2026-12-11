@@ -18,4 +18,3 @@ class FetusUpdateDTO(BaseModel):
     id: int | None = None  # 기존 태아 수정 시 조회 결과의 태아 id, 없으면 새 태아 추가
     fetus_name: str = Field(min_length=1, max_length=100)  # 태명 (1~100자)
     fetus_gender: FetusGender
-    end_requested: bool = False  # True면 이 태아에 대해 임신 종료를 신청 (기존 태아만 가능)
