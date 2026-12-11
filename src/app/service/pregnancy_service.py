@@ -1,12 +1,15 @@
+from datetime import datetime, time
+
 from fastapi import Depends, HTTPException
 
 from app.repository.pregnancy_repository import PregnancyRepository, get_pregnancy_repository
-from app.schema.pregnancy_schema import PregnancyCreateDTO, PregnancyUpdateDTO, PregnancyVO
-from app.schema.pregnancy_end_request_schema import PregnancyEndRequestVO
+from app.schema.pregnancy_schema import PregnancyCreateDTO, PregnancyEndDTO, PregnancyUpdateDTO, PregnancyVO
 from app.schema.fetus_schema import FetusVO
-from app.util.gestation_util import KST, exceeds_max_gestation
+from app.enum.pregnancy_enum import PregnancyEndOutcome
+from app.util.gestation_util import KST, effective_reference, exceeds_max_gestation
 
 LMP_WEEKS_EXCEEDED_MESSAGE = "마지막 생리 시작일 기준 임신 주수가 43주 이상이면 등록·수정할 수 없습니다."
+FULLTERM_WEEKS = 37  # 만삭은 임신 37주 0일부터입니다.
 
 
 class PregnancyService:
@@ -49,7 +52,7 @@ class PregnancyService:
             "fetuses": [FetusVO.model_validate(f, from_attributes=True) for f in fetuses],
         }
 
-    # 임신 정보 + 태아 정보 수정 (+ 선택한 태아에 대한 임신 종료 신청)
+    # 임신 정보 + 태아 정보 수정
     async def update_pregnancy(self, user_id: int, pregnancy_id: int, dto: PregnancyUpdateDTO) -> dict:
         # 본인 소유의 임신 정보만 수정할 수 있습니다.
         pregnancy = await self.repo.find_pregnancy_by_id_and_user_id(pregnancy_id, user_id)
@@ -60,7 +63,7 @@ class PregnancyService:
         if pregnancy.pregnancy_status != "PREBIRTH" or pregnancy.pregnancy_ended_on is not None:
             raise HTTPException(status_code=409, detail="종료된 임신 정보는 수정할 수 없습니다.")
 
-        # 기준일을 바꾸는 수정에서만 43주 이상을 막습니다. 기준일이 그대로인 수정(예: 종료 신청)은 막지 않습니다.
+        # 기준일을 바꾸는 수정에서만 43주 이상을 막습니다. 기준일이 그대로인 수정은 막지 않습니다.
         reference_changed = (
             dto.pregnancy_gestational_reference.astimezone(KST).date()
             != pregnancy.pregnancy_gestational_reference.astimezone(KST).date()
@@ -76,43 +79,44 @@ class PregnancyService:
         if len(requested_ids) != len(set(requested_ids)) or not set(requested_ids) <= existing_ids:
             raise HTTPException(status_code=400, detail="잘못된 태아 정보입니다.")
 
-        # 종료 신청은 이미 등록된 태아에 대해서만 가능합니다.
-        if any(item.end_requested and item.id is None for item in dto.fetuses):
-            raise HTTPException(status_code=400, detail="등록되지 않은 태아에 대해서는 종료 신청을 할 수 없습니다.")
-
-        # 이미 검토중이거나 수락된 종료 신청이 있는 태아는 다시 신청할 수 없습니다.
-        end_requested_ids = [item.id for item in dto.fetuses if item.end_requested]
-        if await self.repo.find_fetus_ids_with_open_end_request(end_requested_ids):
-            raise HTTPException(status_code=409, detail="이미 종료 신청이 진행 중이거나 처리된 태아입니다.")
-
-        # 검사 기록/종료 신청이 연결된 태아는 삭제할 수 없습니다.
+        # 검사 기록이 연결된 태아는 삭제할 수 없습니다.
         removed_ids = list(existing_ids - set(requested_ids))
         if await self.repo.find_fetus_ids_with_records(removed_ids):
             raise HTTPException(status_code=409, detail="기록이 있는 태아는 삭제할 수 없습니다.")
 
-        end_requests = await self.repo.update_pregnancy_with_fetuses(pregnancy, dto, fetuses)
+        await self.repo.update_pregnancy_with_fetuses(pregnancy, dto, fetuses)
         fetuses = await self.repo.find_fetuses_by_pregnancy_id(pregnancy.id)
         return {
             "pregnancy": await self.pregnancy_vo(pregnancy),
             "fetuses": [FetusVO.model_validate(f, from_attributes=True) for f in fetuses],
-            "end_requests": [PregnancyEndRequestVO.model_validate(r, from_attributes=True) for r in end_requests],
         }
 
-    # 임신 종료 신청 취소 (검토중일 때만 가능, 신청 정보는 삭제됩니다)
-    async def cancel_end_request(self, user_id: int, pregnancy_id: int, end_request_id: int) -> None:
-        # 본인 임신의 신청만 조회됩니다.
-        end_request = await self.repo.find_end_request_by_id(pregnancy_id, end_request_id, user_id)
-        if end_request is None:
-            raise HTTPException(status_code=404, detail="종료 신청을 찾을 수 없습니다.")
+    # 임신 종료 (산모가 종료 종류와 종료일을 입력하면 바로 종료됩니다)
+    async def end_pregnancy(self, user_id: int, pregnancy_id: int, dto: PregnancyEndDTO) -> dict:
+        # 본인 소유의 임신 정보만 종료할 수 있습니다.
+        pregnancy = await self.repo.find_pregnancy_by_id_and_user_id(pregnancy_id, user_id)
+        if pregnancy is None:
+            raise HTTPException(status_code=404, detail="임신 정보를 찾을 수 없습니다.")
 
-        # 의사가 만든 요청 묶음(closure) 또는 이전 방식 기록은 산모 결정 API로만 처리합니다.
-        if end_request.closure_id is not None or end_request.doctor_id is not None:
-            raise HTTPException(status_code=409, detail="의료진이 요청한 종료는 이 방법으로 취소할 수 없습니다.")
+        if pregnancy.pregnancy_status != "PREBIRTH" or pregnancy.pregnancy_ended_on is not None:
+            raise HTTPException(status_code=409, detail="이미 종료된 임신입니다.")
 
-        if end_request.preg_end_request_status != "CONSIDERING":
-            raise HTTPException(status_code=409, detail="검토 중인 종료 신청만 취소할 수 있습니다.")
+        # 종료일은 임신 시작일보다 앞서거나 오늘보다 뒤일 수 없습니다.
+        if dto.ended_on > datetime.now(KST).date():
+            raise HTTPException(status_code=400, detail="종료일은 오늘 이후로 입력할 수 없습니다.")
+        started_on = effective_reference(pregnancy)
+        if dto.ended_on < started_on:
+            raise HTTPException(status_code=400, detail="종료일은 임신 시작일보다 앞설 수 없습니다.")
+        # 만삭은 종료일 기준 37주부터만 선택할 수 있습니다.
+        if dto.outcome == PregnancyEndOutcome.FULLTERM and (dto.ended_on - started_on).days < FULLTERM_WEEKS * 7:
+            raise HTTPException(status_code=400, detail="임신 37주 이전에는 만삭을 선택할 수 없습니다.")
 
-        await self.repo.delete_end_request(end_request)
+        await self.repo.end_pregnancy(pregnancy, dto.outcome.value, datetime.combine(dto.ended_on, time.min, tzinfo=KST))
+        fetuses = await self.repo.find_fetuses_by_pregnancy_id(pregnancy.id)
+        return {
+            "pregnancy": await self.pregnancy_vo(pregnancy),
+            "fetuses": [FetusVO.model_validate(f, from_attributes=True) for f in fetuses],
+        }
 
 
 # 레포지토리 주입 팩토리 함수

@@ -16,7 +16,7 @@ def pregnancy(**changes):
         pregnancy_gestational_reference=datetime(2026, 5, 13, 15, tzinfo=timezone.utc),
         pregnancy_gestational_weeks=None, pregnancy_gestational_days=None,
         pregnancy_created_at=datetime(2026, 6, 1, tzinfo=timezone.utc), pregnancy_weeks_updated_at=None,
-        pregnancy_due_date=None, pregnancy_ended_on=None) | changes))
+        pregnancy_due_date=None, pregnancy_ended_on=None, pregnancy_end_outcome=None) | changes))
 
 
 class HomeServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -25,7 +25,6 @@ class HomeServiceTests(unittest.IsolatedAsyncioTestCase):
             find_fetuses=AsyncMock(return_value=[SimpleNamespace(id=1, pregnancy_id=11, fetus_name="첫째", fetus_gender="UNKNOWN"),
                                                 SimpleNamespace(id=2, pregnancy_id=11, fetus_name="둘째", fetus_gender="FEMALE")]),
             counts=AsyncMock(return_value=dict(symptom_records=2, prenatal_records=3, month_schedules=1)),
-            find_considering_end_requests=AsyncMock(return_value=[]),
             upcoming=AsyncMock(return_value=[]), last_schedule_at=AsyncMock(return_value=None))
         self.service = PregnancyHomeService(self.repo)
         self.now = datetime(2026, 11, 29, 12, tzinfo=KST)
@@ -61,6 +60,13 @@ class HomeServiceTests(unittest.IsolatedAsyncioTestCase):
         data = await self.service.get_home(7, 11, now=self.now)
         self.assertEqual((data.gestational_weeks, data.gestational_days), (24, 3))
         self.repo.upcoming.assert_not_awaited()
+        self.assertIsNone(data.end_outcome)
+
+    async def test_ended_pregnancy_exposes_end_outcome(self):
+        self.repo.find_readable_pregnancy.return_value = pregnancy(pregnancy_status="BIRTH",
+            pregnancy_ended_on=datetime(2026, 11, 1, tzinfo=KST), pregnancy_end_outcome="ABORTION")
+        data = await self.service.get_home(7, 11, now=self.now)
+        self.assertEqual(data.end_outcome, "ABORTION")
 
     async def test_future_reference_cannot_produce_negative_week(self):
         self.repo.find_readable_pregnancy.return_value.pregnancy_gestational_reference = self.now + timedelta(days=2)

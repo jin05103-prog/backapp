@@ -17,6 +17,8 @@ from app.schema.auth_schema import JwtTokenDTO
 from app.schema.user_schema import UserClaimDTO, UserResponseDTO
 from app.service.auth_service import AuthService, get_auth_service, TOKEN_BLACKLIST_PREFIX
 from app.service.user_service import get_user_service
+from app.service.s3_service import get_s3_service
+from app.infrastructure.postgresql import get_postgresql_db
 from app.util.jwt_token_util import generate_access_token
 
 APP_REDIRECT = "workspace:///"
@@ -72,6 +74,9 @@ class AppLoginTests(unittest.TestCase):
         app.include_router(user_router, prefix='/users')
         app.dependency_overrides[get_auth_service] = lambda: self.auth
         app.dependency_overrides[get_user_service] = lambda: self.users
+        # /users/me가 쓰는 S3·DB는 서버 시작 시 준비되므로 테스트에서는 대역으로 바꿉니다. (프로필 이미지 없음)
+        app.dependency_overrides[get_s3_service] = lambda: SimpleNamespace(get_view_url=AsyncMock())
+        app.dependency_overrides[get_postgresql_db] = lambda: SimpleNamespace(scalar=AsyncMock(return_value=None))
         self.client = TestClient(app)
 
     def tearDown(self):

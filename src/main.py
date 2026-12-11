@@ -19,7 +19,6 @@ from app.api.symptom_api import router as symptom_router
 from app.api.doctor_patient_api import doctor_router, mother_router
 from app.api.doctor_record_api import router as doctor_record_router
 from app.api.doctor_appointment_api import router as doctor_appointment_router
-from app.api.pregnancy_closure_api import doctor_router as closure_doctor_router, mother_router as closure_mother_router
 from app.api.doctor_sharing_api import doctor_router as sharing_doctor_router, user_router as sharing_user_router
 from app.api.clinical_record_access_api import doctor_router as access_doctor_router, user_router as access_user_router
 from app.service.appointment_reminder_service import run_appointment_reminders
@@ -109,8 +108,6 @@ app.include_router(doctor_router, prefix="/doctors/auth/workspace", tags=["docto
 app.include_router(mother_router, prefix="/pregnancies", tags=["care-requests"])
 app.include_router(doctor_record_router, prefix="/doctors/auth/workspace", tags=["doctor-records"])
 app.include_router(doctor_appointment_router, prefix="/doctors/auth/workspace", tags=["doctor-appointments"])
-app.include_router(closure_doctor_router, prefix="/doctors/auth/workspace", tags=["doctor-closure"])
-app.include_router(closure_mother_router, prefix="/pregnancies", tags=["pregnancy-closure"])
 app.include_router(sharing_doctor_router, prefix="/doctors/auth/workspace", tags=["doctor-shared-context"])
 app.include_router(sharing_user_router, prefix="/pregnancies", tags=["pregnancy-sharing"])
 app.include_router(access_doctor_router, prefix="/doctors/auth/workspace", tags=["clinical-record-access"])

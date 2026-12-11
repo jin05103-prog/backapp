@@ -13,7 +13,6 @@ from app.util.gestation_util import effective_reference
 SCHEDULE_LIMIT = 3  # 메인 화면에 보여줄 일정 수
 POPULAR_POST_LIMIT = 3  # 메인 화면에 보여줄 인기글 수
 PREGNANCY_DAYS = 280  # 출산 예정일이 저장되지 않은 경우: 기준일 + 40주
-BIRTH_OUTCOMES = {"FULLTERM", "PREMATUREBIRTH"}  # 출산으로 보는 종료 종류 (정상·조산)
 
 
 # 메인 페이지에 필요한 정보를 모아 하나의 응답으로 만든다.
@@ -47,10 +46,8 @@ class MainService:
         if pregnancy is None:
             birth_journey = None
             if ended is not None:
-                # 주수와 무관하게 임신 상태(BIRTH)면 출산입니다. 유산도 BIRTH 로 저장되므로 확정된 종료 종류로만 걸러 냅니다.
-                # (쌍둥이는 한 명이라도 출산이면 출산)
-                outcomes = await self.repo.find_end_outcomes(ended.id)
-                if "ABORTION" in outcomes and not outcomes & BIRTH_OUTCOMES:
+                # 주수와 무관하게 임신 상태(BIRTH)면 출산입니다. 유산도 BIRTH 로 저장되므로 종료 종류로만 걸러 냅니다.
+                if ended.pregnancy_end_outcome == "ABORTION":
                     is_guardian = False  # 유산: 보호자도 임신 정보 등록 화면을 보여 줍니다.
                 else:
                     # 카드의 주수는 출산일 기준입니다. 종료일이 비어 있으면 오늘 기준으로 계산합니다.
