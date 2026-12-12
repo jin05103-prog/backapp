@@ -77,6 +77,7 @@ class DoctorRecordService:
         } for row in rows]}
 
     async def require_care(self, doctor_id, pregnancy_id, write=False):
+        # 종료된 임신은 기존 연결로 열람할 수 있지만 새 진료 기록을 저장할 수 없습니다.
         query = select(Link).where(Link.doctor_id == doctor_id, Link.pregnancy_id == pregnancy_id,
             Link.preg_care_link_status.is_(True), Link.preg_care_link_request_status == "APPROVED",
             Link.preg_care_link_revoked_at.is_(None)).order_by(Link.id).limit(1)
@@ -156,6 +157,7 @@ class DoctorRecordService:
         return {"id": record.id, "prediction_status": status}
 
     async def prior_exam_inputs(self, record):
+        # 예측 시점 이후의 값이 섞이지 않도록 같은 의료진이 이전 날짜에 작성한 검진만 가져옵니다.
         day = record.pren_record_visited_at.astimezone(KST).date()
         start_of_day = datetime.combine(day, time.min, tzinfo=KST)
         return (await self.db.execute(select(
@@ -237,6 +239,7 @@ class DoctorRecordService:
         return {"records": list(reversed(await self.serialize_records(doctor_id, records))), "limit": 100}
 
     async def serialize_records(self, doctor_id, records):
+        # 현재 검진 버전에 대응하는 예측·소견을 붙여 정정 전 데이터와 섞이지 않게 합니다.
         ids = [record.id for record in records]
         versions = [(record.id, record.record_version) for record in records]
         runs, notes = {}, {}

@@ -409,6 +409,7 @@ def pregnancy_exists(*conditions):
 
 
 def member_conditions(q="", field="name", joined_from=None, joined_to=None, provider="", status="", pregnancy="", guardian=""):
+    # 회원 검색과 조건 전체 대상 처리에서 같은 필터를 쓰도록 조건식을 공용으로 만듭니다.
     conditions = []
     if q.strip():
         column = {"name": User.user_name, "nickname": User.user_nickname, "email": User.user_email, "code": User.user_code}[field]

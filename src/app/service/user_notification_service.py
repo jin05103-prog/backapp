@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 def add_user_notification(
     db: AsyncSession, user_id: int, kind: str, title: str, body: str, link: str,
 ) -> UserNotification:
+    # 이벤트를 만든 호출자와 트랜잭션을 공유합니다. 저장에 성공한 다음 푸시 작업을 예약합니다.
     notice = UserNotification(
         user_id=user_id, notification_type=kind, title=title, body=body, link=link,
     )

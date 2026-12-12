@@ -97,6 +97,7 @@ class CommunityService:
         return int(created.id)
 
     async def get_edit_post(self, post_id: int, user_id: int) -> PostEditDTO:
+        # 수정 폼에는 저장된 첨부 항목과 식별자가 필요하므로 공개 상세 DTO와 별도 형태로 읽습니다.
         await self._require_owner(post_id, user_id)
         post = (await self.repo.get_post(post_id))[0]
         extra = await self.repo.get_extra(post_id)

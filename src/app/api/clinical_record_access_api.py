@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Path
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,10 +21,14 @@ async def directory(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=20),
     pregnancy_status: DirectoryPregnancyStatus | None = None,
+    birth_date: date | None = None,
+    exclude_managed: bool = False,
     doctor: DoctorSessionDTO = Depends(approved_doctor),
     db: AsyncSession = Depends(get_postgresql_db),
 ):
-    return response(await ClinicalRecordAccessService(db).directory(doctor.id, query, page, page_size, pregnancy_status))
+    return response(await ClinicalRecordAccessService(db).directory(
+        doctor.id, query, page, page_size, pregnancy_status, birth_date, exclude_managed,
+    ))
 
 
 @doctor_router.get("/directory/{pregnancy_id}/overview")
