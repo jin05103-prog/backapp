@@ -75,10 +75,16 @@ class PrenatalRiskPredictionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(preterm["input_snapshot"]["헤모글로빈_검사후경과일"], 28)
         self.assertEqual(preterm["input_snapshot"]["직전_헤마토크릿_원본값"], 350)
         self.assertEqual(preterm["input_snapshot"]["헤마토크릿_검사후경과일"], 56)
-        self.assertCountEqual(
-            [row["key"] for row in preterm["explanation_payload"]["score_contributions"]],
-            ["maternal_weight_kg", "systolic_bp_mmhg", "diastolic_bp_mmhg"],
-        )
+        impacts = {row["key"]: row for row in preterm["explanation_payload"]["score_contributions"]}
+        self.assertCountEqual(impacts, [
+            "maternal_weight_kg", "systolic_bp_mmhg", "diastolic_bp_mmhg",
+            "gestational_age_days", "maternal_age_at_registration", "previous_births",
+            "previous_preterm_births", "prior_hemoglobin_g_dl", "prior_hematocrit_percent",
+        ])
+        self.assertEqual(impacts["gestational_age_days"]["value"], 140)
+        self.assertEqual(impacts["prior_hemoglobin_g_dl"]["value"], 11.2)
+        self.assertEqual(impacts["prior_hematocrit_percent"]["value"], 35.0)
+        self.assertEqual(impacts["previous_preterm_births"]["value"], 0)
         json.dumps(preterm["explanation_payload"], allow_nan=False)
         json.dumps(preterm["input_snapshot"], allow_nan=False)
 
@@ -113,9 +119,12 @@ class PrenatalRiskPredictionTests(unittest.IsolatedAsyncioTestCase):
         shap = load_model("PRETERM").get_feature_importance(pool, type="ShapValues", thread_count=1)[0]
         impacts = {item["key"]: item["score_impact_points"] for item in preterm["explanation_payload"]["score_contributions"]}
         self.assertNotIn("hemoglobin_g_dl", impacts)
+        self.assertNotIn("prior_hemoglobin_g_dl", impacts)
         weeks = preterm["result_payload"]["predicted_delivery_weeks"]
         self.assertAlmostEqual(impacts["diastolic_bp_mmhg"], preterm["score_0_100"] -
                                preterm_score(weeks - shap[columns.index("이완기혈압_mmHg_원본코드")]))
+        self.assertAlmostEqual(impacts["gestational_age_days"], preterm["score_0_100"] -
+                               preterm_score(weeks - shap[columns.index("검진일수_LMP기준")]))
 
     def test_maternal_runs_with_missing_inputs_and_reports_them(self):
         # 키가 없어 BMI를 계산할 수 없어도 산모 모델은 계산하고, 누락 항목을 결과에 담습니다.

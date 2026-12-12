@@ -175,7 +175,9 @@ class DoctorPatientService:
             active = pregnancy_active(pregnancy)
             can_date_archive = pregnancy.pregnancy_ended_on and (pregnancy.pregnancy_due_date or pregnancy.pregnancy_gestational_reference)
             total_days = gestational_days(pregnancy, pregnancy.pregnancy_ended_on) if active or can_date_archive else None
+            # 본인이 수락한 담당 목록에서만 생년월일을 보내 이름과 함께 필터링할 수 있게 합니다.
             patients.append({"pregnancy_id": pregnancy.id, "mother_name": user.user_name,
+                "mother_birth_date": user.user_birth.astimezone(KST).date().isoformat() if user.user_birth else None,
                 "mother_phone": user.user_phone, "baby_names": names.get(pregnancy.id, []),
                 "weeks": total_days // 7 if total_days is not None else None, "days": total_days % 7 if total_days is not None else None,
                 "due_date": pregnancy.pregnancy_due_date.isoformat() if pregnancy.pregnancy_due_date else None,

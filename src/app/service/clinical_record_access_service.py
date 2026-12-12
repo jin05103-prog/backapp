@@ -1,5 +1,5 @@
 import hashlib
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from fastapi import HTTPException
 from sqlalchemy import select, func, exists, case, and_
 from sqlalchemy.exc import IntegrityError
@@ -61,6 +61,8 @@ class ClinicalRecordAccessService:
 
     async def directory(
         self, doctor_id, query, page, page_size, pregnancy_status: DirectoryPregnancyStatus | None = None,
+        birth_date: date | None = None,
+        exclude_managed: bool = False,
     ):
         query = query.strip()
         managed = exists(select(Link.id).where(
@@ -68,6 +70,14 @@ class ClinicalRecordAccessService:
         ))
         active = and_(P.pregnancy_status == "PREBIRTH", P.pregnancy_ended_on.is_(None))
         base = [User.user_status.is_(True), User.user_deleted_at.is_(None)]
+        if exclude_managed:
+            base.append(~managed)
+        if birth_date is not None:
+            # 생년월일은 한국 날짜로 비교하고 조회 결과에는 추가로 노출하지 않습니다.
+            if not date(1900, 1, 1) <= birth_date <= datetime.now(KST).date():
+                raise HTTPException(422, "유효한 생년월일을 입력해 주세요.")
+            start = datetime.combine(birth_date, time.min, tzinfo=KST)
+            base.extend((User.user_birth >= start, User.user_birth < start + timedelta(days=1)))
         if query.isascii() and query.isdecimal():
             pregnancy_id = int(query)
             if not 0 < pregnancy_id <= 9223372036854775807:

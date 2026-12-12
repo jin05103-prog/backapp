@@ -29,6 +29,7 @@ class PregnancyHomeService:
             raise HTTPException(404, "임신 정보를 찾을 수 없습니다.")
         now = now or datetime.now(KST)
         as_of = korean_date(now)
+        # 종료된 임신의 주수가 종료일 이후에도 증가하지 않게 조회 기준일을 고정합니다.
         if pregnancy.pregnancy_status != "PREBIRTH" and pregnancy.pregnancy_ended_on:
             as_of = min(as_of, korean_date(pregnancy.pregnancy_ended_on))
         # 산모가 입력(또는 서버가 자동 계산해 저장)한 주수·일수가 기준입니다. 입력한 날부터 매일 늘어나도록

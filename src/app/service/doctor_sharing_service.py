@@ -82,6 +82,7 @@ class DoctorSharingService:
         return {"share_contact": values.share_contact, "version": values.expected_version + 1}
 
     async def doctor_context(self, doctor_id, pregnancy_id, page, page_size):
+        # 승인 의료진 여부는 라우터가 검증합니다. 이 조회의 범위는 활성 산모의 임신입니다.
         pregnancy = await self.db.scalar(select(P).join(User, P.user_id == User.id).where(
             P.id == pregnancy_id, User.user_status.is_(True), User.user_deleted_at.is_(None)))
         if not pregnancy:

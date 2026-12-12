@@ -509,6 +509,7 @@ def _with_query(url: str, params: dict) -> str:
 
 
 async def _handle_social_login(user_params: dict, auth_service: AuthService, app_redirect: str | None = None):
+    # 앱은 일회용 로그인 코드로 토큰을 교환하고 웹은 쿠키로 세션을 이어갑니다.
     social_user = SocialLoginRequestDTO.model_validate(user_params)
     tokens = await auth_service.social_login_or_none(social_user)
 

@@ -50,6 +50,15 @@ CURRENT_PRETERM_COLUMNS = {
     "산모키_in": "height_cm",
     "임신전체중_lb": "prepregnancy_weight_kg",
 }
+# 설명 화면용 변환입니다. 과거 검사를 이번 검진 측정값과 구분하며 모델 입력 단위는 그대로 둡니다.
+EXTRA_PRETERM_CONTRIBUTIONS = {
+    "검진일수_LMP기준": ("gestational_age_days", "검진 당시 임신 주수", "일", 1),
+    "산모나이_년_방문블록기본정보": ("maternal_age_at_registration", "임신 등록 당시 산모 나이", "세", 1),
+    "이전출산력_원본코드_방문블록기본정보": ("previous_births", "이전 출산 횟수", "회", 1),
+    "이전조산_횟수": ("previous_preterm_births", "이전 조산 횟수", "회", 1),
+    "직전_헤모글로빈_원본값": ("prior_hemoglobin_g_dl", "이전 헤모글로빈", "g/dL", 0.1),
+    "직전_헤마토크릿_원본값": ("prior_hematocrit_percent", "이전 헤마토크릿", "%", 0.1),
+}
 PRIOR_LABS = {
     "헤모글로빈": ("hemoglobin_g_dl", 40, 200),
     "헤마토크릿": ("hematocrit_percent", 120, 600),
@@ -306,11 +315,20 @@ def evaluate(kind, inputs, missing, reason=None, current=None):
             allowed = cpp_settings()["화면 표시 가능 항목"]
             items = []
             for column, contribution in zip(columns, shap[:-1], strict=True):
+                value = inputs[column]
+                if column not in allowed or value is None:
+                    continue
+                points = score - preterm_score(weeks - float(contribution))
+                extra = EXTRA_PRETERM_CONTRIBUTIONS.get(column)
+                if extra:
+                    key, label, unit, scale = extra
+                    items.append({"key": key, "label": label, "unit": unit, "value": round(value * scale, 2),
+                                  "score_impact_points": points})
+                    continue
                 key = CURRENT_PRETERM_COLUMNS.get(column)
                 value = current.get(key)
-                if column in allowed and inputs[column] is not None and value is not None:
-                    items.append({"key": key, "value": value,
-                                  "score_impact_points": score - preterm_score(weeks - float(contribution))})
+                if value is not None:
+                    items.append({"key": key, "value": value, "score_impact_points": points})
             output = {
                 "output_kind": "RISK_INDEX",
                 "output_definition": "37주 기준 거리 점수 (0–100점)",

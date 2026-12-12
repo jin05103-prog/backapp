@@ -50,6 +50,7 @@ def eligible_visits():
 
 
 async def claim_reminder(reservation_id, scheduled_at, kind, key):
+    # 잠근 예약의 시각과 상태를 다시 확인하고 유일한 발송 키로 여러 워커의 중복 발송을 막습니다.
     async with AsyncSessionLocal() as db:
         row = (await db.execute(eligible_visits().where(
             Reservation.id == reservation_id, Reservation.reservations_date == scheduled_at,
